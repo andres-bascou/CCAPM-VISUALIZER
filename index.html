@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCAPM Visualizer — ICS3413 Finanzas</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$','$'], ['\\(','\\)']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: #fafafa;
+    color: #333;
+    padding: 12px 20px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: #222;
+  }
+  #subtitle {
+    text-align: center;
+    font-size: 0.95rem;
+    color: #555;
+    margin-bottom: 12px;
+  }
+  #main {
+    display: flex;
+    gap: 16px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  #chart-container {
+    flex: 1;
+    min-width: 0;
+  }
+  #chart { width: 100%; height: 560px; }
+  #side {
+    width: 260px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 30px;
+  }
+  #info-panel {
+    background: #fffff0;
+    border: 1px solid #e0d890;
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.82rem;
+    line-height: 1.65;
+  }
+  #info-panel h3 {
+    font-family: inherit;
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+    color: #555;
+    text-align: center;
+    letter-spacing: 0.5px;
+  }
+  #info-panel .val { font-weight: 600; color: #1a1a1a; }
+  #info-panel .section { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #d0c870; }
+
+  /* ── Settings panel (axis range) ── */
+  #settings-panel {
+    width: 260px;
+    flex-shrink: 0;
+    align-self: flex-start;
+    margin-top: 10px;
+  }
+  #settings-toggle {
+    width: 100%;
+    padding: 7px 14px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #555;
+    background: #f0f0f0;
+    border: 1px solid #d0d0d0;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: left;
+    transition: background .15s;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #settings-toggle:hover { background: #e4e4e4; }
+  #settings-toggle .arrow { font-size: 0.7rem; transition: transform .2s; }
+  #settings-toggle.open .arrow { transform: rotate(90deg); }
+  #settings-body {
+    display: none;
+    background: #f8f8ff;
+    border: 1px solid #d0d0e0;
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    padding: 12px 14px 10px;
+  }
+  #settings-body.open { display: block; }
+  .axis-group { margin-bottom: 10px; }
+  .axis-group:last-child { margin-bottom: 0; }
+  .axis-group-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #444;
+    margin-bottom: 5px;
+    letter-spacing: 0.3px;
+  }
+  .axis-inputs {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .axis-inputs label {
+    font-size: 0.75rem;
+    color: #666;
+    width: 28px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .axis-inputs input[type=number] {
+    width: 72px;
+    padding: 4px 6px;
+    font-size: 0.8rem;
+    font-family: monospace;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    text-align: right;
+    background: #fff;
+  }
+  .axis-inputs input[type=number]:disabled {
+    background: #eee;
+    color: #999;
+  }
+  .auto-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .auto-row input[type=checkbox] { margin: 0; cursor: pointer; }
+  .auto-row label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #555;
+    cursor: pointer;
+  }
+
+  #controls {
+    max-width: 1280px;
+    margin: 14px auto 0;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 14px 20px 10px;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+    gap: 10px;
+  }
+  .slider-row label {
+    width: 36px;
+    text-align: right;
+    font-weight: 600;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+  }
+  .slider-row input[type=range] {
+    flex: 1;
+    height: 6px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: #e0e0e0;
+    border-radius: 3px;
+    outline: none;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #4a90d9;
+    cursor: pointer;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  }
+  .slider-row input[type=range]::-moz-range-thumb {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #4a90d9;
+    cursor: pointer;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  }
+  .slider-row .slider-val {
+    width: 52px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.85rem;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  /* Special color for a₁ slider */
+  #sl-a1::-webkit-slider-thumb { background: #e07040; }
+  #sl-a1::-moz-range-thumb { background: #e07040; }
+  .btn-row { display: flex; justify-content: flex-end; margin-top: 4px; }
+  #btn-reset {
+    padding: 6px 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    background: #f5f5f5;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  #btn-reset:hover { background: #ddd; }
+  @media (max-width: 860px) {
+    #main { flex-direction: column; }
+    #side { width: 100%; margin-top: 0; }
+    #chart { height: 420px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Equilibrio del Consumidor — CCAPM (2 per&iacute;odos)</h1>
+<div id="subtitle">
+  $\max\; \ln(c_1) + \beta \ln(c_2)$ &nbsp;s.a.&nbsp;
+  $c_1 + \dfrac{c_2}{1+r} = y_1 + a_1 + \dfrac{y_2}{1+r} = W_1$
+</div>
+
+<div id="main">
+  <div id="chart-container"><div id="chart"></div></div>
+  <div id="side">
+    <div id="info-panel">
+      <h3>VALORES COMPUTADOS</h3>
+      <div id="info-content"></div>
+    </div>
+    <div id="settings-panel">
+      <button id="settings-toggle">
+        <span>&#9881; Ejes / Rango</span>
+        <span class="arrow">&#9654;</span>
+      </button>
+      <div id="settings-body">
+        <div class="auto-row">
+          <input type="checkbox" id="chk-auto">
+          <label for="chk-auto">Auto-ajustar ejes</label>
+        </div>
+        <div class="axis-group">
+          <div class="axis-group-title">Eje c&#8321; (horizontal)</div>
+          <div class="axis-inputs">
+            <label>Min</label>
+            <input type="number" id="ax-x-min" value="0" step="10">
+            <label>Max</label>
+            <input type="number" id="ax-x-max" value="200" step="10">
+          </div>
+        </div>
+        <div class="axis-group">
+          <div class="axis-group-title">Eje c&#8322; (vertical)</div>
+          <div class="axis-inputs">
+            <label>Min</label>
+            <input type="number" id="ax-y-min" value="0" step="10">
+            <label>Max</label>
+            <input type="number" id="ax-y-max" value="200" step="10">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="controls">
+  <div class="slider-row">
+    <label>y&#8321;</label>
+    <input type="range" id="sl-y1" min="10" max="300" step="1" value="100">
+    <span class="slider-val" id="sv-y1">100</span>
+  </div>
+  <div class="slider-row">
+    <label>y&#8322;</label>
+    <input type="range" id="sl-y2" min="10" max="300" step="1" value="50">
+    <span class="slider-val" id="sv-y2">50</span>
+  </div>
+  <div class="slider-row">
+    <label>r</label>
+    <input type="range" id="sl-r" min="0" max="50" step="1" value="10">
+    <span class="slider-val" id="sv-r">10%</span>
+  </div>
+  <div class="slider-row">
+    <label>&beta;</label>
+    <input type="range" id="sl-beta" min="0" max="100" step="1" value="95">
+    <span class="slider-val" id="sv-beta">0.95</span>
+  </div>
+  <div class="slider-row">
+    <label>a&#8321;</label>
+    <input type="range" id="sl-a1" min="0" max="100" step="1" value="0">
+    <span class="slider-val" id="sv-a1">0</span>
+  </div>
+  <div class="btn-row"><button id="btn-reset">Reset</button></div>
+</div>
+
+<footer style="text-align:center; color:#999; font-size:0.78rem; margin-top:16px; padding-bottom:8px;">
+  Andr&eacute;s Bascou Mertz con Claude Code &mdash; 19 de marzo de 2026
+</footer>
+
+<script>
+// ── Defaults ──
+const DEFAULTS = { y1: 100, y2: 50, r: 10, beta: 95, a1: 0 };
+
+// ── Settings panel (axis range) ──
+const chkAuto  = document.getElementById('chk-auto');
+const axInputs = {
+  xMin: document.getElementById('ax-x-min'),
+  xMax: document.getElementById('ax-x-max'),
+  yMin: document.getElementById('ax-y-min'),
+  yMax: document.getElementById('ax-y-max'),
+};
+const settingsToggle = document.getElementById('settings-toggle');
+const settingsBody   = document.getElementById('settings-body');
+
+settingsToggle.addEventListener('click', () => {
+  settingsToggle.classList.toggle('open');
+  settingsBody.classList.toggle('open');
+});
+
+function setAxisInputsDisabled(disabled) {
+  Object.values(axInputs).forEach(inp => inp.disabled = disabled);
+}
+
+chkAuto.addEventListener('change', () => {
+  setAxisInputsDisabled(chkAuto.checked);
+  update();
+});
+
+Object.values(axInputs).forEach(inp => inp.addEventListener('input', update));
+
+// ── DOM refs ──
+const sl = {
+  y1:   document.getElementById('sl-y1'),
+  y2:   document.getElementById('sl-y2'),
+  r:    document.getElementById('sl-r'),
+  beta: document.getElementById('sl-beta'),
+  a1:   document.getElementById('sl-a1'),
+};
+const sv = {
+  y1:   document.getElementById('sv-y1'),
+  y2:   document.getElementById('sv-y2'),
+  r:    document.getElementById('sv-r'),
+  beta: document.getElementById('sv-beta'),
+  a1:   document.getElementById('sv-a1'),
+};
+
+// ── Model functions ──
+function wealth(y1, y2, r, a1) { return y1 + a1 + y2 / (1 + r); }
+function optimalC(w1, r, beta) {
+  if (beta === 0) return [w1, 0];
+  const c1 = w1 / (1 + beta);
+  const c2 = beta * (1 + r) * w1 / (1 + beta);
+  return [c1, c2];
+}
+function budgetLine(c1arr, w1, r) { return c1arr.map(c => (1 + r) * (w1 - c)); }
+function indiffCurve(c1arr, Ubar, beta) {
+  if (beta === 0) return c1arr.map(() => NaN);
+  return c1arr.map(c => {
+    if (c <= 0) return NaN;
+    return Math.exp((Ubar - Math.log(c)) / beta);
+  });
+}
+function util(c1, c2, beta) {
+  if (c1 <= 0 || c2 <= 0) return -Infinity;
+  return Math.log(c1) + beta * Math.log(c2);
+}
+function linspace(a, b, n) {
+  const step = (b - a) / (n - 1);
+  return Array.from({ length: n }, (_, i) => a + step * i);
+}
+function filterPositive(xs, ys, ymax) {
+  const fx = [], fy = [];
+  for (let i = 0; i < xs.length; i++) {
+    if (ys[i] > 0 && ys[i] < ymax && isFinite(ys[i])) { fx.push(xs[i]); fy.push(ys[i]); }
+  }
+  return [fx, fy];
+}
+
+// ── Read sliders ──
+function params() {
+  return {
+    y1:   +sl.y1.value,
+    y2:   +sl.y2.value,
+    r:    +sl.r.value / 100,
+    beta: +sl.beta.value / 100,
+    a1:   +sl.a1.value,
+  };
+}
+
+// ── Initial Plotly setup ──
+const traces = {
+  budgetBase:  { x: [], y: [], mode: 'lines', line: { color: '#1f77b4', width: 2.5 }, name: 'Restricci\u00f3n presupuestaria' },
+  budgetInv:   { x: [], y: [], mode: 'lines', line: { color: '#d62728', width: 2.5 }, name: 'Restricci\u00f3n con inversi\u00f3n (a\u2081)', visible: false },
+  icOpt:       { x: [], y: [], mode: 'lines', line: { color: '#2ca02c', width: 2.2 }, name: 'Curva indiferencia \u00f3ptima' },
+  icLow1:      { x: [], y: [], mode: 'lines', line: { color: '#999', width: 1.2, dash: 'dash' }, name: 'Curvas indiferencia menores', showlegend: true },
+  icLow2:      { x: [], y: [], mode: 'lines', line: { color: '#bbb', width: 1.2, dash: 'dash' }, showlegend: false },
+  dashC1:      { x: [], y: [], mode: 'lines', line: { color: '#000', width: 0.9, dash: 'dot' }, opacity: 0.6, showlegend: false, hoverinfo: 'skip' },
+  dashC2:      { x: [], y: [], mode: 'lines', line: { color: '#000', width: 0.9, dash: 'dot' }, opacity: 0.6, showlegend: false, hoverinfo: 'skip' },
+  dashY1:      { x: [], y: [], mode: 'lines', line: { color: '#d62728', width: 0.8, dash: 'dot' }, opacity: 0.5, showlegend: false, hoverinfo: 'skip' },
+  dashY2:      { x: [], y: [], mode: 'lines', line: { color: '#d62728', width: 0.8, dash: 'dot' }, opacity: 0.5, showlegend: false, hoverinfo: 'skip' },
+  ptOpt:       { x: [], y: [], mode: 'markers+text', marker: { color: '#000', size: 10 }, text: [''], textposition: 'top right', textfont: { size: 11, color: '#000' }, name: '(c\u2081*, c\u2082*)', showlegend: false },
+  ptEndow:     { x: [], y: [], mode: 'markers+text', marker: { color: '#d62728', size: 11, symbol: 'square' }, text: [''], textposition: 'bottom right', textfont: { size: 11, color: '#d62728' }, name: 'Dotaci\u00f3n', showlegend: false },
+};
+
+// Order matters for layering
+const traceKeys = ['budgetBase','budgetInv','icLow2','icLow1','icOpt','dashC1','dashC2','dashY1','dashY2','ptOpt','ptEndow'];
+const data = traceKeys.map(k => traces[k]);
+
+const layout = {
+  xaxis: { title: { text: 'c\u2081  (Consumo Per\u00edodo 1)', font: { size: 13 } }, rangemode: 'tozero', zeroline: true, gridcolor: '#eee' },
+  yaxis: { title: { text: 'c\u2082  (Consumo Per\u00edodo 2)', font: { size: 13 } }, rangemode: 'tozero', zeroline: true, gridcolor: '#eee' },
+  legend: { x: 1, y: 1, xanchor: 'right', bgcolor: 'rgba(255,255,255,0.92)', font: { size: 10 } },
+  margin: { l: 60, r: 20, t: 10, b: 50 },
+  plot_bgcolor: '#fff',
+  paper_bgcolor: '#fafafa',
+  annotations: [],
+  hovermode: 'closest',
+};
+
+Plotly.newPlot('chart', data, layout, { responsive: true, displayModeBar: false });
+
+// ── Update ──
+function update() {
+  const p = params();
+  const { y1, y2, r, beta, a1 } = p;
+
+  // Display slider values
+  sv.y1.textContent = y1;
+  sv.y2.textContent = y2;
+  sv.r.textContent  = (r * 100).toFixed(0) + '%';
+  sv.beta.textContent = beta.toFixed(2);
+  sv.a1.textContent = a1;
+
+  // Compute
+  const w1Base = wealth(y1, y2, r, 0);
+  const w1Full = wealth(y1, y2, r, a1);
+  const [c1s, c2s] = optimalC(w1Full, r, beta);
+  const Ustar = util(c1s, c2s, beta);
+  const Uendow = util(y1 + a1, y2, beta);
+
+  const c1MaxPlot = Math.max(w1Base, w1Full) * 1.35;
+  const c2MaxView = Math.max(w1Base, w1Full) * (1 + r) * 1.15;
+  const c1arr = linspace(0.5, c1MaxPlot, 500);
+
+  // Budget base
+  const c2bBase = budgetLine(c1arr, w1Base, r);
+  const [bx, by] = filterPositive(c1arr, c2bBase, Infinity);
+  traces.budgetBase.x = bx; traces.budgetBase.y = by;
+
+  // Budget inv
+  if (a1 > 0) {
+    const c2bInv = budgetLine(c1arr, w1Full, r);
+    const [ix, iy] = filterPositive(c1arr, c2bInv, Infinity);
+    traces.budgetInv.x = ix; traces.budgetInv.y = iy;
+    traces.budgetInv.visible = true;
+  } else {
+    traces.budgetInv.x = []; traces.budgetInv.y = [];
+    traces.budgetInv.visible = false;
+  }
+
+  // IC optimal
+  const c2icOpt = indiffCurve(c1arr, Ustar, beta);
+  const [ox, oy] = filterPositive(c1arr, c2icOpt, c2MaxView * 2);
+  traces.icOpt.x = ox; traces.icOpt.y = oy;
+
+  // IC lower
+  const c2l1 = indiffCurve(c1arr, Ustar - 0.35, beta);
+  const c2l2 = indiffCurve(c1arr, Ustar - 0.75, beta);
+  const [l1x, l1y] = filterPositive(c1arr, c2l1, c2MaxView * 2);
+  const [l2x, l2y] = filterPositive(c1arr, c2l2, c2MaxView * 2);
+  traces.icLow1.x = l1x; traces.icLow1.y = l1y;
+  traces.icLow2.x = l2x; traces.icLow2.y = l2y;
+
+  // Dashed lines to axes (optimal)
+  traces.dashC1.x = [c1s, c1s]; traces.dashC1.y = [0, c2s];
+  traces.dashC2.x = [0, c1s];   traces.dashC2.y = [c2s, c2s];
+
+  // Dashed lines to axes (endowment)
+  const yEnd = y1 + a1;
+  traces.dashY1.x = [yEnd, yEnd]; traces.dashY1.y = [0, y2];
+  traces.dashY2.x = [0, yEnd];    traces.dashY2.y = [y2, y2];
+
+  // Optimal point
+  traces.ptOpt.x = [c1s]; traces.ptOpt.y = [c2s];
+  traces.ptOpt.text = [`  (c\u2081*, c\u2082*) = (${c1s.toFixed(1)}, ${c2s.toFixed(1)})`];
+
+  // Endowment point
+  traces.ptEndow.x = [yEnd]; traces.ptEndow.y = [y2];
+  traces.ptEndow.text = [a1 > 0
+    ? `  (y\u2081+a\u2081, y\u2082) = (${yEnd.toFixed(0)}, ${y2.toFixed(0)})`
+    : `  (y\u2081, y\u2082) = (${y1.toFixed(0)}, ${y2.toFixed(0)})`
+  ];
+
+  // Annotations: W₁ on x-axis, W₁(1+r) on y-axis
+  const wShow = a1 > 0 ? w1Full : w1Base;
+  layout.annotations = [
+    {
+      x: wShow, y: 0, xanchor: 'center', yanchor: 'top', yshift: -6,
+      text: `W\u2081=${wShow.toFixed(1)}`, showarrow: false,
+      font: { size: 11, color: '#1f77b4' }
+    },
+    {
+      x: 0, y: wShow * (1 + r), xanchor: 'left', yanchor: 'middle', xshift: 6,
+      text: `W\u2081(1+r)=${(wShow * (1 + r)).toFixed(1)}`, showarrow: false,
+      font: { size: 11, color: '#1f77b4' }
+    }
+  ];
+
+  // Axis ranges — auto or manual
+  let xRange, yRange;
+  if (chkAuto.checked) {
+    xRange = [0, c1MaxPlot];
+    yRange = [0, c2MaxView];
+    // Sync number inputs to current auto values (rounded)
+    axInputs.xMin.value = 0;
+    axInputs.xMax.value = Math.round(c1MaxPlot);
+    axInputs.yMin.value = 0;
+    axInputs.yMax.value = Math.round(c2MaxView);
+  } else {
+    xRange = [+axInputs.xMin.value, +axInputs.xMax.value];
+    yRange = [+axInputs.yMin.value, +axInputs.yMax.value];
+  }
+  layout.xaxis.autorange = false;
+  layout.yaxis.autorange = false;
+  layout.xaxis.range = xRange;
+  layout.yaxis.range = yRange;
+
+  // Redraw traces then force axis ranges
+  Plotly.react('chart', data, layout);
+  Plotly.relayout('chart', {
+    'xaxis.range': xRange,
+    'yaxis.range': yRange,
+    'xaxis.autorange': false,
+    'yaxis.autorange': false,
+  });
+
+  // Info panel
+  const ahorro = yEnd - c1s;
+  const decision = ahorro >= 0 ? 'Ahorra' : 'Se endeuda';
+  const tms = c2s / (beta * c1s);
+
+  document.getElementById('info-content').innerHTML =
+    `<div>W\u2081 = <span class="val">${wShow.toFixed(2)}</span></div>` +
+    `<div class="section">c\u2081* = <span class="val">${c1s.toFixed(2)}</span></div>` +
+    `<div>c\u2082* = <span class="val">${c2s.toFixed(2)}</span></div>` +
+    `<div class="section">U* = <span class="val">${Ustar.toFixed(3)}</span></div>` +
+    `<div>U(dotaci\u00f3n) = <span class="val">${Uendow.toFixed(3)}</span></div>` +
+    `<div class="section">TMS\u2081\u2082 = <span class="val">${tms.toFixed(3)}</span></div>` +
+    `<div>1 + r = <span class="val">${(1 + r).toFixed(3)}</span></div>` +
+    `<div class="section">${decision}: <span class="val">${Math.abs(ahorro).toFixed(1)}</span></div>` +
+    `<div>Pendiente = \u2212(1+r) = <span class="val">${(-(1 + r)).toFixed(2)}</span></div>`;
+}
+
+// ── Wire sliders ──
+Object.values(sl).forEach(s => s.addEventListener('input', update));
+
+// ── Reset ──
+document.getElementById('btn-reset').addEventListener('click', () => {
+  sl.y1.value   = DEFAULTS.y1;
+  sl.y2.value   = DEFAULTS.y2;
+  sl.r.value    = DEFAULTS.r;
+  sl.beta.value = DEFAULTS.beta;
+  sl.a1.value   = DEFAULTS.a1;
+  // Reset axis to manual (default)
+  chkAuto.checked = false;
+  setAxisInputsDisabled(false);
+  update();
+});
+
+// ── Initial draw ──
+update();
+</script>
+</body>
+</html>
